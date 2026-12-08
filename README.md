@@ -41,7 +41,7 @@ Based on upstream **0.7.0**. Used with WhateverXe Graphics 0.4.0 and AMFIPass 1.
 
 ## Builds
 
-Each version is tagged (`0.8.7-ideapad`, `0.7.0-ideapad`). The GitHub Actions run for each tag produces RELEASE and DEBUG ZIPs using upstream's own CI, and upstream's full test suite runs as part of it.
+Each version is tagged (`0.8.7-ideapad`, `0.7.0-ideapad`). GitHub Actions builds every push to `main` with upstream's own CI. Each run includes upstream's full test suite and produces RELEASE and DEBUG ZIPs under the kext's real version (for example `WhateverXe-0.8.7-RELEASE.zip`).
 
 ## License
 

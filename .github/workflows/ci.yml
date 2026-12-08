@@ -50,7 +50,9 @@ jobs:
       - name: Package
         shell: bash
         env:
-          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          # Fork: tags here are "<upstream version>-ideapad"; package.py's tag/version check is
+          # upstream's release guard, so pass the tag only where the release job runs.
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.repository == 'b00t0x/WhateverXe' && github.ref_name || '' }}
         run: |
           python3 tools/package.py --build build/DEBUG --configuration DEBUG --tag "$RELEASE_TAG"
           python3 tools/package.py --build build/RELEASE --configuration RELEASE --tag "$RELEASE_TAG"
