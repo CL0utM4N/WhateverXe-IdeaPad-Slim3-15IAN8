@@ -4060,7 +4060,14 @@ Display13OutputWiring XE::display13BoardWiring(IOService *provider) {
     // Display13 physical capacity is shared by ADL-N and mobile ADL/RPL.
     // VBT chooses board routing; a family name must not exclude TC PHYs.
     Display13OutputWiring board;
-    if(!property)board=XELP::VBT::display13Fixed(firmwarePorts,Display13OutputWiring::Physical,xeProfile.family);
+    if(!property) {
+        board=XELP::VBT::display13Fixed(firmwarePorts,Display13OutputWiring::Physical,xeProfile.family);
+        // Local patch (WEX issue #22, kept for IdeaPad Slim 3 15IAN8): with an eDP panel, keep only the
+        // panel. The VBT's USB-C DP-alt records otherwise make this a multi-output board, whose CDCLK
+        // change (adlnSetDualClock) failed its controller-gate try-close during the panel modeset in 0.7.0.
+        // 0.8.x checks gate ownership first, so -wex-edp-typec keeps the VBT's DP/TC outputs for testing.
+        if(board.panel && !checkKernelArgument("-wex-edp-typec")){board.dp=0;board.typeC=0;}
+    }
     else {
         // Preserve the older ADL-N Combo property contract. It cannot select TC.
         if(adlpDisplaySelected)return {};

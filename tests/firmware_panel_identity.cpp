@@ -53,7 +53,21 @@ int main(){
   for(unsigned blocks:{0U,2U,3U}){auto bad=f;bad.op[0x1c00]=blocks;assert(!parseInput(bad).panel.valid);}
   auto bad=f;bad.vbt[f.data+36]=0;assert(!parseInput(bad).panel.valid);
   if(ptr)for(unsigned off:{0U,1U,3U,6U,7U,9U,10U,144U}){bad=f;bad.vbt[f.ptr+off]^=1;assert(!parseInput(bad).panel.valid);}
+  // Local patch (IdeaPad Slim 3 15IAN8): with panel_type 255 and no identity
+  // match, profiles that differ only in the VBT PWM frequency still describe one
+  // panel (the firmware-lit BLC period is kept); profile 0's frequency is used.
+  auto spread=f;for(unsigned n=0;n<16;++n)memcpy(spread.vbt.data()+f.edp+10*n,f.vbt.data()+f.edp,10);
+  auto anyProfile=parse(spread.vbt.data(),spread.vbt.size(),Family::AlderLakeP);
+  assert(anyProfile.panel.valid && anyProfile.panel.type==UINT32_MAX && anyProfile.panel.pwmHz==200);
+  assert(display13Fixed(anyProfile,0x7b,Family::AlderLakeP).panel==1);
+  // Any other consumed difference still rejects the identity-less fallback.
+  auto delays=spread;PanelFixture::w16(delays.vbt,f.edp+10*5,999);
+  assert(!parse(delays.vbt.data(),delays.vbt.size(),Family::AlderLakeP).panel.valid);
+  // An identity match keeps the strict rule: two matched profiles that differ
+  // only in PWM frequency remain ambiguous.
+  auto matched=spread;memcpy(matched.vbt.data()+f.data+56,matched.vbt.data()+f.data+66*9+56,10);
+  assert(!parseInput(matched).panel.valid);
   for(size_t n=0;n<f.vbt.size();++n)assert(!parse(f.vbt.data(),n,Family::AlderLakeP).valid());
  }
- puts("PASS automatic EDID panel identity, explicit/generated pointers, equivalent facts, duplicate records and PPS/wiring consumers");
+ puts("PASS automatic EDID panel identity, explicit/generated pointers, equivalent facts, identity-less PWM spread, duplicate records and PPS/wiring consumers");
 }

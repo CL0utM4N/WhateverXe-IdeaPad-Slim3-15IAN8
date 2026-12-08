@@ -133,11 +133,16 @@ inline uint16_t panelMatches(const uint8_t *b,const uint8_t *ptr,size_t ptrSize,
     }
     return exact?exact:undated;
 }
-inline bool samePanelFacts(const Ports::Panel &a,const Ports::Panel &b) {
+// Local patch (IdeaPad Slim 3 15IAN8, WEX issue #22 class): ignorePWMHz is only
+// used for the identity-less all-profile fallback. The VBT frequency is a
+// fallback for an unprogrammed BLC_PWM period; a firmware-lit panel keeps its
+// live period (PanelPWM::select), so a profile-only frequency spread must not
+// discard an otherwise unambiguous internal panel.
+inline bool samePanelFacts(const Ports::Panel &a,const Ports::Panel &b,bool ignorePWMHz=false) {
     if(a.lowSwing!=b.lowSwing || a.hobl!=b.hobl ||
        a.backlightValid!=b.backlightValid || a.pwmPresent!=b.pwmPresent ||
        a.activeLowPWM!=b.activeLowPWM || a.backlightType!=b.backlightType ||
-       a.controller!=b.controller || a.pwmHz!=b.pwmHz)return false;
+       a.controller!=b.controller || (!ignorePWMHz && a.pwmHz!=b.pwmHz))return false;
     for(unsigned i=0;i<5;++i)if(a.delays[i]!=b.delays[i])return false;
     return true;
 }
@@ -181,7 +186,8 @@ inline void panelFacts(const uint8_t *b,size_t header,size_t size,Ports &ports,c
     // the same equivalence rule; UINT32_MAX reports that no index was selected.
     uint16_t candidates=requested<16?uint16_t(1U<<requested):
         identityDuplicate?0:panelMatches(b,ptr,ptrSize,data,dataSize,identity);
-    if(!candidates)candidates=0xffff;
+    const bool anyProfile=!candidates;
+    if(anyProfile)candidates=0xffff;
     bool found=false;unsigned count=0;
     for(unsigned type=0;type<16;++type)if(candidates&(1U<<type)) {
         Ports::Panel p;p.type=type;p.ddi=internal;
@@ -196,8 +202,11 @@ inline void panelFacts(const uint8_t *b,size_t header,size_t size,Ports &ports,c
             p.backlightType=backlight[113+type]&15;
             p.controller=backlight[113+type]>>4;p.backlightValid=true;
         }
-        if(found && !samePanelFacts(ports.panel,p)){ports.panel={};return;}
-        ports.panel=p;found=true;++count;
+        if(found && !samePanelFacts(ports.panel,p,anyProfile)){ports.panel={};return;}
+        // Keep the first candidate's facts (identical to upstream when all
+        // facts match; profile 0's PWM frequency for the anyProfile spread).
+        if(!found)ports.panel=p;
+        found=true;++count;
     }
     if(count>1)ports.panel.type=UINT32_MAX;
 }
